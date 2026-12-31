@@ -26,7 +26,7 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
   }
   // Its own settings file: firebase.json is only for the live rules and indexes.
   const config = join(root, `.practice-${shift}.json`), port = base => ({ port: base + shift });
-  writeFileSync(config, JSON.stringify({ firestore: { rules: "infrastructure/firestore/firestore.rules" }, emulators: { auth: port(9097), firestore: port(8087), hub: port(4401), logging: port(4501), ui: { enabled: false } } }));
+  writeFileSync(config, JSON.stringify({ firestore: { rules: "infrastructure/firestore/firestore.rules" }, emulators: { auth: port(9097), firestore: port(8087), hub: port(4421), logging: port(4411), ui: { enabled: false } } }));
   const run = process.argv[2] === "test" ? "npm test" : "node tools/practice.mjs";
   spawn(`firebase emulators:exec --config "${config}" --only auth,firestore --project ${PROJECT} "${run}"`, { shell: true, stdio: "inherit", env, cwd: root })
     .on("exit", code => process.exit(code ?? 1));

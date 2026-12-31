@@ -1,17 +1,19 @@
+import { onAuthStateChanged, type User } from "firebase/auth";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { forgetAll } from "./api";
+import { App } from "./App";
+import "./app.css";
 import { AuthPage } from "./AuthPage";
-import { FunctionalApp as EmployerApp } from "./FunctionalApp";
 import { firebaseAuth } from "./firebase";
-import "./styles.css";
+import { startTheme } from "./theme";
+import { Loading, ToastProvider } from "./ui";
 
+startTheme();
 function Root() {
-  const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(false);
-  useEffect(() => onAuthStateChanged(firebaseAuth, value => { setUser(value); setReady(true); }), []);
-  if (!ready) return <main className="auth-loading" role="status">Loading your workspace…</main>;
-  return user ? <EmployerApp user={user}/> : <AuthPage/>;
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  useEffect(() => onAuthStateChanged(firebaseAuth, value => { forgetAll(); setUser(value); }), []);
+  if (user === undefined) return <Loading />;
+  return user ? <App user={user} key={user.uid} /> : <AuthPage />;
 }
-
-createRoot(document.getElementById("root")!).render(<Root/>);
+createRoot(document.getElementById("root")!).render(<ToastProvider><Root /></ToastProvider>);

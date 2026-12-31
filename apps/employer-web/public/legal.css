@@ -1,0 +1,13 @@
+@font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url("/fonts/inter_regular.woff2") format("woff2"); }
+@font-face { font-family: Inter; font-weight: 600 700; font-display: swap; src: url("/fonts/inter_semibold.woff2") format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-weight: 700; font-display: swap; src: url("/fonts/playfair_bold.woff2") format("woff2"); }
+:root { color-scheme: light dark; }
+body { margin: 0; color: #171717; background: #fff; font: 16px/1.65 Inter, "Segoe UI", system-ui, sans-serif; }
+main { max-width: 700px; margin: 0 auto; padding: 48px 20px 80px; overflow-wrap: anywhere; }
+h1, h2 { font-family: "Playfair Display", Georgia, serif; font-feature-settings: "lnum"; line-height: 1.2; }
+h1 { margin: 0 0 8px; font-size: 38px; }
+h2 { margin: 36px 0 8px; font-size: 23px; }
+li { margin: 6px 0; }
+a { color: #744caf; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 48px; padding-top: 20px; border-top: 1.5px solid #137247; }
+@media (prefers-color-scheme: dark) { body { color: #fff; background: #06110c; } a { color: #d3b5ff; } }
