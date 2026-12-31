@@ -1,14 +1,17 @@
 // Practice setup: local Firebase emulators, a made-up company, the API and the website.
 //   npm run practice      then open http://127.0.0.1:5173
+//   npm run test:full     every server test, including the ones that need a database
+// PRACTICE_SHIFT=100 moves every port, to run a second copy next to the first.
 // Nothing here can reach the live project: demo-* projects have no cloud side, and the API
 // ignores .env while the emulators are on (services/api/src/config.ts).
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PROJECT = "demo-workstream", API = "http://127.0.0.1:8090", WEB = "http://127.0.0.1:5173";
+const shift = Number(process.env.PRACTICE_SHIFT ?? 0) + (process.argv[2] === "test" ? 500 : 0);
+const PROJECT = "demo-workstream", API_PORT = 8090 + shift, WEB_PORT = 5173 + shift, API = "http://127.0.0.1:" + API_PORT, WEB = "http://127.0.0.1:" + WEB_PORT;
 // These logins exist only on this PC's emulators.
 const OWNER = { companyName: "Practice Agency", ownerName: "Asha Boss", email: "boss@example.test", password: "practice-boss", timezone: "Asia/Kolkata" };
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -21,7 +24,11 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
     env.JAVA_HOME = jdk;
     env[key] = join(jdk, "bin") + delimiter + env[key];
   }
-  spawn(`firebase emulators:exec --only auth,firestore --project ${PROJECT} "node tools/practice.mjs"`, { shell: true, stdio: "inherit", env, cwd: root })
+  // Its own settings file: firebase.json is only for the live rules and indexes.
+  const config = join(root, `.practice-${shift}.json`), port = base => ({ port: base + shift });
+  writeFileSync(config, JSON.stringify({ firestore: { rules: "infrastructure/firestore/firestore.rules" }, emulators: { auth: port(9097), firestore: port(8087), hub: port(4401), logging: port(4501), ui: { enabled: false } } }));
+  const run = process.argv[2] === "test" ? "npm test" : "node tools/practice.mjs";
+  spawn(`firebase emulators:exec --config "${config}" --only auth,firestore --project ${PROJECT} "${run}"`, { shell: true, stdio: "inherit", env, cwd: root })
     .on("exit", code => process.exit(code ?? 1));
 } else {
   if (process.env.GCLOUD_PROJECT !== PROJECT) throw new Error("Practice must run on " + PROJECT);
@@ -30,12 +37,12 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
 
 async function practice() {
   const env = {
-    ...process.env, NODE_ENV: "development", PORT: "8090", APP_BASE_URL: WEB, FIREBASE_PROJECT_ID: PROJECT,
+    ...process.env, NODE_ENV: "development", PORT: String(API_PORT), APP_BASE_URL: WEB, FIREBASE_PROJECT_ID: PROJECT,
     NOTIFICATION_ENCRYPTION_KEY: randomBytes(32).toString("base64"), SCHEDULER_SECRET: "practice-only-scheduler-secret-0000",
     VITE_API_URL: API, VITE_AUTH_EMULATOR_URL: "http://" + process.env.FIREBASE_AUTH_EMULATOR_HOST,
     VITE_FIREBASE_API_KEY: "practice", VITE_FIREBASE_AUTH_DOMAIN: "localhost", VITE_FIREBASE_PROJECT_ID: PROJECT,
   };
-  for (const name of ["GOOGLE_APPLICATION_CREDENTIALS", "FIREBASE_ADMIN_CONFIG", "FIREBASE_STORAGE_BUCKET", "RESEND_API_KEY", "EMAIL_FROM", "AGENT_DOWNLOAD_URL"]) delete env[name];
+  for (const name of ["GOOGLE_APPLICATION_CREDENTIALS", "FIREBASE_ADMIN_CONFIG", "RESEND_API_KEY", "EMAIL_FROM", "AGENT_DOWNLOAD_URL"]) delete env[name];
   const start = (args, cwd) => {
     const child = spawn(process.execPath, args, { stdio: "inherit", env, cwd: join(root, cwd) });
     child.on("exit", code => { console.error(`${args.join(" ")} stopped (${code}).`); process.exit(1); });
@@ -47,7 +54,7 @@ async function practice() {
     await new Promise(done => setTimeout(done, 500));
   }
   const code = await seed();
-  start([join(root, "node_modules/vite/bin/vite.js"), "--host", "127.0.0.1", "--strictPort"], "apps/employer-web");
+  start([join(root, "node_modules/vite/bin/vite.js"), "--host", "127.0.0.1", "--port", String(WEB_PORT), "--strictPort"], "apps/employer-web");
   console.log(`\nPractice is ready: ${WEB}\nLogin: see OWNER in tools/practice.mjs\nWindows app: npm run practice:agent, setup code ${code}\nCtrl+C stops everything; the data is made fresh each time.\n`);
 }
 
@@ -61,16 +68,14 @@ async function call(path, body, authorization, method = "POST") {
 async function seed() {
   const id = () => randomBytes(12).toString("hex"), minute = 60000, day = 1440 * minute, now = Date.now();
   await call("/v1/signup", OWNER);
-  const { idToken } = await call("/v1/accounts:signInWithPassword", OWNER).catch(() => signIn());
+  const { idToken } = await signIn();
   const boss = "Bearer " + idToken;
-  const hire = (fullName, designation, department) => call("/v1/employees", {
-    fullName, designation, department, email: fullName.split(" ")[0].toLowerCase() + "@example.test", timezone: OWNER.timezone,
-    requiredDailySeconds: 28800, workdays: [1, 2, 3, 4, 5], idleThresholdSeconds: 30, autoStopIdleSeconds: 1800,
-    officeStart: "09:30", officeEnd: "18:30", lateStartDelaySeconds: 900,
-  }, boss);
+  const { schedule } = await call("/v1/settings", undefined, boss, "GET");
+  await call("/v1/settings/schedule", { ...schedule, officeStart: "09:30", officeEnd: "18:30", startReminderMinutes: 10 }, boss, "PUT");
+  const hire = (fullName, designation, department) => call("/v1/employees", { fullName, designation, department, email: fullName.split(" ")[0].toLowerCase() + "@example.test" }, boss);
   const pair = async (setupCode, name) => {
     const credential = randomBytes(32).toString("base64url");
-    const { deviceId } = await call("/v1/device/enroll", { setupCode, installationId: id(), credential, name, agentVersion: "practice" });
+    const { deviceId } = await call("/v1/device/enroll", { setupCode, installationId: id(), credential, name, agentVersion: "practice", recoversTime: true });
     return `Device ${deviceId}.${credential}`;
   };
   const work = async (device, from, to, idle = []) => {
@@ -91,9 +96,12 @@ async function seed() {
     const from = now - (120 - index * 30) * minute;
     if (index === 0) online.push([device, await work(device, from, null, [[from + 20 * minute, from + 32 * minute]])]);
     if (index === 1) online.push([device, await work(device, from, null, [[now - 5 * minute, null]])]);
-    if (index === 2) await work(device, from, now - 10 * minute);
+    if (index === 2) {
+      await work(device, from, now - 10 * minute);
+      await call("/v1/device/corrections", { operationId: id(), sessionId: null, startedAt: morning - day, stoppedAt: morning - day + 45 * minute, reason: "Client call away from my desk" }, device);
+    }
   }
-  const beat = () => Promise.all(online.map(([device, sessionId]) => call("/v1/device/heartbeat", { agentVersion: "practice", timerState: "RUNNING", sessionId }, device)))
+  const beat = () => Promise.all(online.map(([device, sessionId]) => call("/v1/device/heartbeat", { agentVersion: "practice", timerState: "RUNNING", sessionId, recoversTime: true }, device)))
     .catch(error => console.error("Practice heartbeat:", error.message));
   setInterval(beat, 60000);
   return (await hire("Isha Newcomer", "Intern", "Operations")).setupCode;

@@ -24,7 +24,7 @@ test("signup creates the company, membership, defaults and email claim without s
   const app = Fastify(); await app.register(signupRoutes);
   const response = await app.inject({ method: "POST", url: "/v1/signup", payload });
   assert.equal(response.statusCode, 201); assert.equal(identity.mock.callCount(), 1);
-  assert.equal(created.length, 7);
+  assert.equal(created.length, 5);
   assert.equal(created.find(x => x.path === "memberships/owner-123")?.value.role, "OWNER");
   assert.equal(created.find(x => x.path === "companies/owner-123")?.value.name, payload.companyName);
   assert.ok(!JSON.stringify(created).includes(payload.password));

@@ -1,0 +1,100 @@
+<Window x:Class="Workstream.Agent.MainWindow" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Workstream" Width="440" Height="740" MinWidth="380" MinHeight="480" WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/workstream.ico"
+        Background="{DynamicResource Page}" Foreground="{DynamicResource Text}" FontFamily="{DynamicResource Inter}" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="22,14" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1.5">
+      <DockPanel>
+        <Border x:Name="ConnectionChip" DockPanel.Dock="Right" Style="{StaticResource Chip}" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="ConnectionDot" Width="8" Height="8" Margin="0,0,7,0"/>
+            <TextBlock x:Name="ConnectionText" FontSize="12.5" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+        </Border>
+        <Viewbox Width="34" Height="34">
+          <Canvas Width="32" Height="32">
+            <Ellipse Width="32" Height="32" Fill="{DynamicResource LogoDisc}"/>
+            <Path Data="M22.8,10.7 A8.6,8.6 0 1 0 24.6,16" Stroke="White" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <Path Data="M16,11 L16,16.4 L21.5,19.6" Stroke="{DynamicResource Purple}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+          </Canvas>
+        </Viewbox>
+        <TextBlock Text="Workstream" Style="{StaticResource Head}" FontSize="20" Margin="11,0,0,0" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <Grid Margin="22,20,22,18">
+
+        <StackPanel x:Name="ConnectPage" Visibility="Collapsed">
+          <TextBlock Text="Connect this computer" Style="{StaticResource Head}"/>
+          <Path Data="M2,5 q5,-7 10,0 t10,0 t10,0 t10,0 t10,0 t10,0 t10,0 t10,0" Stroke="{DynamicResource Green}" StrokeThickness="2.5" HorizontalAlignment="Left" Margin="0,6,0,14"/>
+          <TextBlock Style="{StaticResource Muted}" FontSize="14" Text="Ask your employer for a setup code. You only do this once on this computer."/>
+          <TextBlock Text="Setup code" Style="{StaticResource FieldName}"/>
+          <TextBox x:Name="CodeBox" AutomationProperties.Name="Setup code" MaxLength="200" KeyDown="CodeKey"/>
+          <TextBlock x:Name="ConnectError" Style="{StaticResource Muted}" Margin="0,10,0,0" FontWeight="SemiBold" Foreground="{DynamicResource Text}" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
+          <Button x:Name="ConnectButton" Style="{StaticResource Primary}" Content="Connect" Margin="0,16,0,22" Click="Connect"/>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <TextBlock Text="What Workstream records" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <TextBlock Style="{StaticResource Muted}" Text="When you start and stop the timer, and when the mouse and keyboard are not used. Nothing is recorded while the timer is off. It never records your screen, what you type, or the apps and websites you use."/>
+          </StackPanel></Border>
+        </StackPanel>
+
+        <StackPanel x:Name="TimerPage" Visibility="Collapsed">
+          <TextBlock x:Name="Hello" Style="{StaticResource Head}"/>
+          <TextBlock x:Name="Company" Style="{StaticResource Muted}" Margin="0,2,0,16"/>
+          <Border x:Name="NoticeCard" Style="{StaticResource Card}" Background="{DynamicResource Soft}" Padding="16,12" Visibility="Collapsed">
+            <TextBlock x:Name="NoticeText" TextWrapping="Wrap" FontWeight="Medium" AutomationProperties.LiveSetting="Polite"/>
+          </Border>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <Border x:Name="StatusChip" Style="{StaticResource Chip}" HorizontalAlignment="Center"><TextBlock x:Name="StatusText" FontSize="12.5" FontWeight="SemiBold"/></Border>
+            <TextBlock x:Name="TimerText" FontFamily="{DynamicResource Serif}" FontWeight="Bold" FontSize="54" HorizontalAlignment="Center" Margin="0,6,0,0" Typography.NumeralAlignment="Tabular" Typography.NumeralStyle="Lining"/>
+            <TextBlock x:Name="SessionText" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+            <Button x:Name="ToggleButton" MinHeight="54" FontSize="16" Click="ToggleTimer"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <DockPanel>
+              <TextBlock x:Name="GoalText" DockPanel.Dock="Right" Style="{StaticResource Muted}"/>
+              <TextBlock Text="Today" FontWeight="SemiBold"/>
+            </DockPanel>
+            <Grid Height="8" Margin="0,10,0,14" x:Name="Meter">
+              <Border CornerRadius="99" Background="{DynamicResource Rule}"/>
+              <Border x:Name="MeterFill" CornerRadius="99" Background="{DynamicResource Green}" HorizontalAlignment="Left" Width="0"/>
+            </Grid>
+            <UniformGrid Columns="3">
+              <StackPanel><TextBlock x:Name="TodayWorked" Style="{StaticResource Head}" FontSize="22" Typography.NumeralStyle="Lining"/><TextBlock Text="Worked" Style="{StaticResource Muted}"/></StackPanel>
+              <StackPanel><TextBlock x:Name="TodayIdle" Style="{StaticResource Head}" FontSize="22" Typography.NumeralStyle="Lining"/><TextBlock Text="Idle" Style="{StaticResource Muted}"/></StackPanel>
+              <StackPanel><TextBlock x:Name="TodayLeft" Style="{StaticResource Head}" FontSize="22" Typography.NumeralStyle="Lining"/><TextBlock Text="Left" Style="{StaticResource Muted}"/></StackPanel>
+            </UniformGrid>
+          </StackPanel></Border>
+          <Button Content="Correct my time" Style="{StaticResource Key}" Margin="0,0,0,14" Click="OpenCorrections"/>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <TextBlock Text="Recent" FontWeight="SemiBold" Margin="0,0,0,4"/>
+            <StackPanel x:Name="LogList"/>
+          </StackPanel></Border>
+          <TextBlock x:Name="RulesText" Style="{StaticResource Muted}" FontSize="12.5"/>
+          <TextBlock Style="{StaticResource Muted}" FontSize="12.5" Margin="0,8,0,0"><Run Text="Records timer and idle time only."/> <Hyperlink Foreground="{DynamicResource Link}" Click="OpenPrivacy">Privacy</Hyperlink> · <Run x:Name="VersionText"/></TextBlock>
+        </StackPanel>
+
+        <StackPanel x:Name="CorrectionPage" Visibility="Collapsed">
+          <TextBlock Text="Correct my time" Style="{StaticResource Head}"/>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,4" Text="Your employer sees the request and approves or refuses it."/>
+          <TextBlock Text="What is wrong?" Style="{StaticResource FieldName}"/>
+          <ComboBox x:Name="SessionBox" AutomationProperties.Name="What is wrong?" SelectionChanged="SessionPicked"/>
+          <TextBlock Text="Started" Style="{StaticResource FieldName}"/>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="112"/></Grid.ColumnDefinitions>
+            <ComboBox x:Name="StartDay" AutomationProperties.Name="Start day"/><TextBox x:Name="StartTime" Grid.Column="2" MaxLength="5" AutomationProperties.Name="Start time, hours and minutes"/></Grid>
+          <TextBlock Text="Stopped" Style="{StaticResource FieldName}"/>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="112"/></Grid.ColumnDefinitions>
+            <ComboBox x:Name="StopDay" AutomationProperties.Name="Stop day"/><TextBox x:Name="StopTime" Grid.Column="2" MaxLength="5" AutomationProperties.Name="Stop time, hours and minutes"/></Grid>
+          <TextBlock Text="Times are 24-hour, like 09:30 or 17:45." Style="{StaticResource Muted}" FontSize="12.5" Margin="0,6,0,0"/>
+          <TextBlock Text="Reason" Style="{StaticResource FieldName}"/>
+          <TextBox x:Name="ReasonBox" MaxLength="500" MinHeight="84" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" AutomationProperties.Name="Reason"/>
+          <TextBlock x:Name="CorrectionError" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
+          <Grid Margin="0,16,0,20"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button Content="Back" Style="{StaticResource Key}" Click="CloseCorrections"/><Button Grid.Column="2" Content="Send request" Style="{StaticResource Primary}" Click="SendCorrection"/></Grid>
+          <TextBlock Text="My requests" FontWeight="SemiBold" Margin="0,0,0,4"/>
+          <StackPanel x:Name="RequestList"/>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

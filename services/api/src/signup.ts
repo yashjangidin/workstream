@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { auth, db } from "./firebase.js";
-import { defaultEmployerAlerts, defaultEmployeeAlerts } from "./schemas.js";
+import { defaultSchedule, email, timezone } from "./schemas.js";
 
 export const signupInput = z.object({
   companyName: z.string().trim().min(2).max(120),
   ownerName: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(254).transform(value => value.toLowerCase()).refine(value => !value.includes("/")),
+  email,
   password: z.string().min(8).max(128),
-  timezone: z.string().refine(value => { try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; } })
+  timezone,
 });
 
 export async function signupRoutes(app: FastifyInstance) {
@@ -25,13 +25,11 @@ export async function signupRoutes(app: FastifyInstance) {
       await db.runTransaction(async tx => {
         const claim = db.collection("email_claims").doc(email);
         if ((await tx.get(claim)).exists) throw Object.assign(new Error("Duplicate email"), { code: "auth/email-already-exists" });
-        const now = new Date();
+        const now = Date.now();
         tx.create(claim, { userId: user.uid, companyId: company.id, createdAt: now });
         tx.create(company, { name: companyName, ownerName, ownerUserId: user.uid, timezone, status: "ACTIVE", createdAt: now, updatedAt: now });
         tx.create(db.collection("memberships").doc(user.uid), { companyId: company.id, role: "OWNER", createdAt: now });
-        tx.create(company.collection("settings").doc("defaults"), { timezone, requiredDailySeconds: 28800, workdays: [1, 2, 3, 4, 5], idleThresholdSeconds: 30, autoStopIdleSeconds: 1800, lateStartDelaySeconds: 3600, monitoringMode: "SIMPLE_TIMER" });
-        tx.create(company.collection("settings").doc("employerAlerts"), defaultEmployerAlerts);
-        tx.create(company.collection("settings").doc("employeeAlerts"), defaultEmployeeAlerts);
+        tx.create(company.collection("settings").doc("defaults"), defaultSchedule);
         tx.create(db.collection("audit_logs").doc(), { companyId: company.id, actorUserId: user.uid, action: "COMPANY_CREATED", targetId: company.id, createdAt: now });
       });
       committed = true;
