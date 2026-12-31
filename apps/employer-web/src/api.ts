@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { firebaseAuth } from "./firebase";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8080";
-export const DOWNLOAD_URL = API + "/downloads/WorkstreamSetup.exe";
+// Straight to the file: the free server sleeps and would keep an employee waiting up to a minute.
+export const DOWNLOAD_URL = "https://github.com/yashjangidin/workstream/releases/latest/download/WorkstreamSetup.exe";
 
 export class ApiError extends Error { constructor(message: string, public status: number, public code?: string) { super(message); } }
 

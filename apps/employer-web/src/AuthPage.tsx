@@ -1,4 +1,4 @@
-import { ArrowRight, Clock, Eye, EyeOff, FileText, WifiOff } from "lucide-react";
+import { ArrowRight, Clock, Download, Eye, EyeOff, FileText, WifiOff } from "lucide-react";
 import { sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { useState } from "react";
 import { DOWNLOAD_URL, request } from "./api";
@@ -36,6 +36,10 @@ export function AuthPage() {
         <div>
           <h1>See your team's work time clearly</h1><Squiggle />
           <ul><li><Clock size={18} /> One timer on every computer</li><li><WifiOff size={18} /> Keeps counting without internet</li><li><FileText size={18} /> Hours and reports without spreadsheets</li></ul>
+          <div className="auth-download">
+            <a className="primary-button" href={DOWNLOAD_URL}><Download size={18} />Download for Windows</a>
+            <p>For employees. No login needed, only the setup code from your employer.</p>
+          </div>
         </div>
         <p>No screenshots. No key logging. Your team can see what is recorded.</p>
       </section>
@@ -60,7 +64,6 @@ export function AuthPage() {
         <div className="auth-links">
           {mode === "signin" ? <><button className="link-button" type="button" onClick={() => go("reset")}>Forgot password?</button><button className="link-button" type="button" onClick={() => go("signup")}>Create a company</button></> : <button className="link-button" type="button" onClick={() => go("signin")}>Back to sign in</button>}
         </div>
-        <p className="muted">Employees do not sign in here. <a href={DOWNLOAD_URL}>Get the Windows app</a> and use the setup code from your employer.</p>
         <nav className="legal-links" aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/refunds.html">Refunds</a><a href="/delete-data.html">Delete my data</a></nav>
       </section>
     </main>

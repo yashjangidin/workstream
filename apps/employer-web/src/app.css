@@ -305,7 +305,7 @@ legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
 
 /* Sign-in */
 .auth-split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
-.auth-story { display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding: 56px 64px; color: #fff; background: var(--forest); border-right: 1.5px solid var(--green); }
+.auth-story { display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 48px 64px; color: #fff; background: var(--forest); border-right: 1.5px solid var(--green); }
 .auth-story > div:nth-child(2) { margin: auto 0; }
 .auth-story .logo circle { fill: var(--charcoal); }
 .auth-brand { display: flex; align-items: center; gap: 14px; font-family: var(--serif); font-size: 24px; font-weight: 700; }
@@ -314,6 +314,8 @@ legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
 .auth-story ul { display: grid; gap: 14px; font-size: 16px; }
 .auth-story li { display: flex; align-items: center; gap: 12px; }
 .auth-story li svg { flex: none; color: var(--purple); }
+.auth-download { display: grid; justify-items: start; gap: 12px; margin-top: 32px; }
+.auth-download .primary-button { min-height: 48px; }
 .auth-form { display: grid; align-content: center; gap: 20px; width: min(456px, 100%); margin: 0 auto; padding: 40px 28px; }
 .auth-form h2 { font-size: 36px; }
 .auth-form .banner { margin: 0; }
@@ -332,7 +334,7 @@ legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
 body::before { position: fixed; z-index: 30; top: 0; right: 0; left: 0; height: env(safe-area-inset-top); background: var(--forest); content: ""; }
 .topbar { padding-top: max(10px, env(safe-area-inset-top)); }
 .sidebar { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-.auth-story { padding-top: max(56px, env(safe-area-inset-top)); }
+.auth-story { padding-top: max(48px, env(safe-area-inset-top)); }
 
 /* Phone and small tablet */
 @media (max-width: 820px) {
@@ -365,6 +367,7 @@ body::before { position: fixed; z-index: 30; top: 0; right: 0; left: 0; height: 
   .auth-story h1 { max-width: none; font-size: 32px; }
   .auth-story .squiggle { margin: 12px 0 0; }
   .auth-story ul { display: none; }
+  .auth-download { margin-top: 20px; }
   .auth-form { align-content: start; }
 }
 @media (max-width: 640px) {
