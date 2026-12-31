@@ -29,13 +29,18 @@ try{
         Check(reopened.First()==null,"disabled screenshot uploads discard old queued screenshot work");
         reopened.Add("/v1/device/screenshots",new{sessionId="old-employee-session"});
         var oldCapture=Path.Combine(path,"old-employee.capture");File.WriteAllText(oldCapture,"old employee monitoring data");
+        reopened.AddSession("old-session",1000,2000);Check(reopened.RecentSessions().Single().Id=="old-session","finished sessions can be picked for a correction");
         reopened.ResetAuthorization(new State(){ApiUrl="http://127.0.0.1:8080",InstallationId="same-computer"});
         var cleared=reopened.Load();
         Check(cleared.DeviceId==""&&cleared.Credential==""&&cleared.EmployeeName==""&&cleared.SessionId==null,"revocation clears cached identity, credential, and timer state");
         Check(reopened.First()==null,"revocation removes old employee outbox data before re-enrollment");
         Check(reopened.RecentLogs()=="No timer activity yet.","re-enrollment cannot expose the previous employee's timer log");
+        Check(reopened.RecentSessions().Count==0,"re-enrollment cannot expose the previous employee's sessions");
         Check(!File.Exists(oldCapture),"revocation removes pending old employee screenshot files");
     }
+    Check(Outbox.IsRefused("/v1/device/sessions/start",HttpStatusCode.Conflict)&&Outbox.IsRefused("/v1/device/idle",HttpStatusCode.NotFound),"a refused timer event cannot block the outbox");
+    Check(!Outbox.IsRefused("/v1/device/sessions/stop",HttpStatusCode.BadRequest)&&!Outbox.IsRefused("/v1/device/sessions/stop",HttpStatusCode.InternalServerError)&&!Outbox.IsRefused("/v1/device/idle",null),"clock, server and network trouble keeps timer events for retry");
+    Check(Outbox.IsRefused("/v1/device/corrections",HttpStatusCode.BadRequest),"an invalid correction cannot block the outbox");
     Check(!AuthorizationGate.CanOperate(AuthorizationStatus.SetupRequired,"device",1000,1000),"setup-required state cannot operate");
     Check(AuthorizationGate.CanOperate(AuthorizationStatus.Authorized,"device",1000,1000),"authorized state can operate");
     Check(AuthorizationGate.CanOperate(AuthorizationStatus.Offline,"device",1000,1000+AuthorizationGate.OfflineLeaseMilliseconds),"recent offline authorization lease can operate");

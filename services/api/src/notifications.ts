@@ -40,7 +40,7 @@ export async function deliver(ref:DocumentReference){
 }
 export async function processNotifications(companyId:string){
   for(const collection of ['notification_jobs','invitations']){
-    const docs=await db.collection(collection).where('companyId','==',companyId).get();
+    const docs=await db.collection(collection).where('companyId','==',companyId).where('status','in',['PENDING','RETRY','SENDING']).get();
     for(const doc of docs.docs)if(doc.data().channel==='EMAIL')await deliver(doc.ref);
   }
 }

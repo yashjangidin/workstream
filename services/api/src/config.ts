@@ -4,6 +4,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 function loadProjectEnvironment() {
+  // .env holds the live project: never mix it into a run on the local emulators.
+  if (process.env.FIRESTORE_EMULATOR_HOST) return;
   const sourceDirectory = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     resolve(sourceDirectory, "../../../.env"),

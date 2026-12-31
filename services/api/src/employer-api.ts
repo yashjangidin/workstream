@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db, storage } from "./firebase.js";
 import { requireEmployer } from "./security.js";
 import { id, dateInput, schedule, timezone, ruleInput, defaultEmployerAlerts, defaultEmployeeAlerts, normaliseAlerts, employeeReportTypes, employerReportTypes, sanitiseAlertSettings } from "./schemas.js";
-import { owned, clean, companyRecords, fail } from "./repository.js";
+import { owned, clean, companyRecords, recordsBetween, fail } from "./repository.js";
 import { operationalData } from "./operational-data.js";
 import { dayBounds, nextDate, localDate, milliseconds } from "@workstream/domain";
 
@@ -57,7 +57,7 @@ export async function employerRoutes(app:FastifyInstance) {
     await owned("employees",employeeId,a.companyId);
     const company=(await db.collection("companies").doc(a.companyId).get()).data()!,bounds=dayBounds(q.date,company.timezone);
     const collections=q.kind==="timeline"?["work_sessions","idle_intervals","activity_events","screenshots","devices"]:[{sessions:"work_sessions",idle:"idle_intervals",activity:"activity_events",screenshots:"screenshots",devices:"devices"}[q.kind]];
-    const rows=(await Promise.all(collections.map(async c=>(await companyRecords(c,a.companyId)).filter(r=>r.employeeId===employeeId).map(r=>({...r,kind:c}))))).flat().filter(r=>{if(q.kind==="devices")return r.status!=="REVOKED";const t=milliseconds(r.startedAt??r.timestamp??r.createdAt);return t<bounds.end&&(!r.stoppedAt&&!r.endedAt&&r.status==="ACTIVE"||milliseconds(r.stoppedAt??r.endedAt??t)>=bounds.start);}).sort((a,b)=>milliseconds(b.lastHeartbeatAt??b.startedAt??b.timestamp??b.createdAt)-milliseconds(a.lastHeartbeatAt??a.startedAt??a.timestamp??a.createdAt));
+    const rows=(await Promise.all(collections.map(async c=>(await (["work_sessions","idle_intervals","activity_events"].includes(c)?recordsBetween(c,a.companyId,bounds.start-2*86400000,bounds.end):companyRecords(c,a.companyId))).filter(r=>r.employeeId===employeeId).map(r=>({...r,kind:c}))))).flat().filter(r=>{if(q.kind==="devices")return r.status!=="REVOKED";const t=milliseconds(r.startedAt??r.timestamp??r.createdAt);return t<bounds.end&&(!r.stoppedAt&&!r.endedAt&&r.status==="ACTIVE"||milliseconds(r.stoppedAt??r.endedAt??t)>=bounds.start);}).sort((a,b)=>milliseconds(b.lastHeartbeatAt??b.startedAt??b.timestamp??b.createdAt)-milliseconds(a.lastHeartbeatAt??a.startedAt??a.timestamp??a.createdAt));
     const visible=q.kind==="devices"?rows.slice(0,1):rows;
     return clean({records:visible.slice((q.page-1)*25,q.page*25),total:visible.length});
   });

@@ -1,0 +1,11 @@
+{
+  "firestore": {
+    "rules": "infrastructure/firestore/firestore.rules",
+    "indexes": "infrastructure/firestore/firestore.indexes.json"
+  },
+  "emulators": {
+    "auth": { "port": 9097 },
+    "firestore": { "port": 8087 },
+    "ui": { "enabled": false }
+  }
+}

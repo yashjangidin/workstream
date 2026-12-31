@@ -4,4 +4,4 @@
 @media(max-width:460px){.metric-grid{grid-template-columns:1fr 1fr;gap:10px}.metric-card{min-height:110px;padding:14px}.metric-card strong{font-size:24px}.team-section,.overview-lower>.surface{padding:16px}.section-header{flex-direction:column;gap:7px}.work-metrics{gap:10px}.work-metrics article{min-height:102px;padding:13px}.work-metrics strong{font-size:20px}.topbar-actions .button{font-size:0;width:36px;padding:0}.topbar-actions .button svg{margin:0}.time-separation strong{font-size:17px}}
 
 /* Keep the overview focused on the five daily operations metrics. */
-.metric-grid .metric-card:nth-child(4),.metric-grid .metric-card:nth-child(5),.metric-grid .metric-card:nth-child(6){display:none}.metric-grid .metric-card:first-child>span,.metric-grid .metric-card:nth-child(7)>span{font-size:0}.metric-grid .metric-card:first-child>span::after{content:"Number of employees";font-size:13px}.metric-grid .metric-card:nth-child(7)>span::after{content:"Effective work time";font-size:13px}
+

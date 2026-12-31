@@ -7,6 +7,8 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspace=@workstream/domain && npm run test --workspace=@workstream/api",
+    "practice": "node tools/practice.mjs",
+    "practice:agent": "dotnet run --project apps/employee-agent/Workstream.Agent.csproj",
     "dev:web": "npm run dev --workspace=@workstream/employer-web",
     "dev:api": "npm run dev --workspace=@workstream/api",
     "build:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-installer.ps1",

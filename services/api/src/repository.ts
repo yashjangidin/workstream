@@ -32,4 +32,9 @@ export async function companyRecords(collection: string, companyId: string): Pro
   }
   return rows;
 }
+/** Records of one company whose startedAt falls in [from, to). Needs the companyId + startedAt index. */
+export async function recordsBetween(collection: string, companyId: string, from: number, to: number): Promise<StoredRecord[]> {
+  const page = await db.collection(collection).where("companyId","==",companyId).where("startedAt",">=",from).where("startedAt","<",to).get();
+  return page.docs.map(d => ({ ...d.data(), id:d.id } as StoredRecord));
+}
 export const audit = (companyId: string, actorUserId: string, action: string, targetId: string, metadata: unknown = {}) => db.collection("audit_logs").add({companyId,actorUserId,action,targetId,metadata:clean(metadata),createdAt:new Date()});

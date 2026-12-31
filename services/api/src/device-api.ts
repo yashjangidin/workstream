@@ -6,7 +6,7 @@ import { id, ruleInput } from "./schemas.js";
 import { config } from "./config.js";
 import { classify, calculateTimeTotals, type Rule } from "@workstream/domain";
 import { companyRecords } from "./repository.js";
-import { addDashboardTime, patchDashboardEmployee } from "./dashboard-summary.js";
+import { closeSession, isSilent } from "./sessions.js";
 
 function deviceFailure(code:"DEVICE_REVOKED"|"CREDENTIAL_INVALID"|"EMPLOYEE_DELETED"|"EMPLOYEE_DEACTIVATED",message:string): never {
   throw Object.assign(new Error(message),{statusCode:401,deviceCode:code});
@@ -58,6 +58,9 @@ export async function deviceRoutes(app:FastifyInstance) {
   app.post("/v1/device/heartbeat",async request=>{
     const d=await requireDevice(request);
     const body=z.object({agentVersion:z.string().max(30),timerState:z.enum(["RUNNING","STOPPED"]),sessionId:id.nullable().optional(),timerStateAt:z.number().int().positive().refine(v=>v<=Date.now()+60000,"Timestamp is in the future.").optional(),stopReason:z.enum(["MANUAL","INACTIVITY"]).nullable().optional()}).parse(request.body);
+    // Same rule as the scheduler, so a PC that was off all night is not counted even when no scheduler runs.
+    const autoStop=Number(d.employee.autoStopIdleSeconds??1800);
+    if(body.timerState==="RUNNING"&&body.sessionId&&body.sessionId===d.employee.activeSessionId&&Date.now()-Number(d.data.lastHeartbeatAt)>=autoStop*1000)await closeSession(body.sessionId,autoStop,"STALE_HEARTBEAT_AUTO_STOP");
     const reconciliation=await db.runTransaction(async tx=>{
       const [doc,employee]=await Promise.all([tx.get(d.ref),tx.get(d.employeeRef)]);
       if(doc.data()?.status==="REVOKED")deviceFailure("DEVICE_REVOKED","This device has been revoked.");
@@ -89,48 +92,52 @@ export async function deviceRoutes(app:FastifyInstance) {
       tx.update(d.employeeRef,{activeSessionId:null});
       return {totals,forceStop:null,timerState};
     });
-    await patchDashboardEmployee(d.companyId,d.employeeId,{deviceStatus:"ONLINE",timerStatus:reconciliation.timerState,workStatus:reconciliation.timerState==="RUNNING"?"WORKING":"NOT_WORKING",device:{id:d.deviceId,name:d.data.name,platform:d.data.platform,status:"ACTIVE",lastHeartbeatAt:Date.now(),timerState:reconciliation.timerState,agentVersion:body.agentVersion}});
-    if(reconciliation.totals) await addDashboardTime(d.companyId,d.employeeId,reconciliation.totals);
     return {received:true,forceStop:reconciliation.forceStop};
   });
   app.post("/v1/device/sessions/start",async request=>{
     const d=await requireDevice(request), body=eventInput.parse(request.body), ref=db.collection("work_sessions").doc(body.sessionId);
+    // A session left open on a removed or silent PC must not block this one.
+    const open=d.employee.activeSessionId;
+    if(open&&open!==body.sessionId){
+      const other=(await db.collection("work_sessions").doc(open).get()).data();
+      if(other&&other.deviceId!==d.deviceId&&isSilent((await db.collection("devices").doc(other.deviceId).get()).data()))await closeSession(open,0,"REPLACED_BY_OTHER_DEVICE");
+    }
     const result=await db.runTransaction(async tx=>{
       const [old,employee,device]=await Promise.all([tx.get(ref),tx.get(d.employeeRef),tx.get(d.ref)]);
       if(employee.data()?.status==="DELETED")deviceFailure("EMPLOYEE_DELETED","This employee profile has been deleted.");
       if(employee.data()?.status!=="ACTIVE")deviceFailure("EMPLOYEE_DEACTIVATED","This employee profile is no longer active.");
       if(device.data()?.status==="REVOKED")deviceFailure("DEVICE_REVOKED","This device has been revoked.");
       if(old.exists){if(old.data()?.deviceId!==d.deviceId)fail(409,"Session ID unavailable.");return {sessionId:body.sessionId};}
-      if(employee.data()?.activeSessionId)fail(409,"An active session already exists.");
+      if(employee.data()?.activeSessionId)fail(409,"The timer is already running on another computer.");
       tx.create(ref,{id:body.sessionId,companyId:d.companyId,employeeId:d.employeeId,deviceId:d.deviceId,startedAt:body.at,stoppedAt:null,status:"ACTIVE",createdAt:Date.now()});
       tx.update(d.employeeRef,{activeSessionId:body.sessionId});tx.update(d.ref,{timerState:"RUNNING"});
       return {sessionId:body.sessionId};
     });
-    await patchDashboardEmployee(d.companyId,d.employeeId,{deviceStatus:"ONLINE",timerStatus:"RUNNING",workStatus:"WORKING",activeSessionStartedAt:body.at,activeSessionSnapshotAt:Date.now(),activeIdleStartedAt:null,liveIdleIntervals:{},device:{id:d.deviceId,name:d.data.name,platform:d.data.platform,status:"ACTIVE",lastHeartbeatAt:Date.now(),timerState:"RUNNING",agentVersion:d.data.agentVersion}});
     return result;
   });
   app.post("/v1/device/idle",async request=>{
     const d=await requireDevice(request), body=eventInput.extend({idleId:id,endedAt:z.number().int().positive().nullable()}).parse(request.body);
     const ref=db.collection("idle_intervals").doc(body.idleId), sessionRef=db.collection("work_sessions").doc(body.sessionId);
-    const saved=await db.runTransaction(async tx=>{
+    await db.runTransaction(async tx=>{
       const [session,device,existing]=await Promise.all([tx.get(sessionRef),tx.get(d.ref),tx.get(ref)]);const s=session.data();
       if(device.data()?.status==="REVOKED")deviceFailure("DEVICE_REVOKED","This device has been revoked.");
       if(!s||s.deviceId!==d.deviceId)fail(404,"Session not found.");
-      if(body.at<s.startedAt||(body.endedAt!==null&&(body.endedAt<body.at||body.endedAt>Date.now()+60000)))fail(400,"Invalid idle interval.");
+      if(body.endedAt!==null&&body.endedAt>Date.now()+60000)fail(400,"Timestamp is in the future.");
+      // A PC clock can jump back between events. Clamp instead of refusing, or the queue on that PC stays stuck.
+      const at=Math.max(body.at,Number(s.startedAt)),closed=body.endedAt===null?null:Math.max(at,body.endedAt);
       // A stale open-idle marker may arrive after the heartbeat has safely
       // closed the session. The later closing marker contains the full interval.
       if(s.stoppedAt&&body.endedAt===null)return false;
-      if(s.stoppedAt&&body.at>s.stoppedAt)return false;
+      if(s.stoppedAt&&at>s.stoppedAt)return false;
       if(existing.exists&&existing.data()?.sessionId!==body.sessionId)fail(409,"Idle ID unavailable.");
       // Device requests are queued and retried. Only the first transition for
       // an interval changes the compact dashboard projection.
       if(existing.data()?.endedAt)return false;
       if(existing.exists&&body.endedAt===null)return false;
-      const endedAt=s.stoppedAt&&body.endedAt?Math.min(body.endedAt,s.stoppedAt):body.endedAt;
-      tx.set(ref,{companyId:d.companyId,employeeId:d.employeeId,deviceId:d.deviceId,sessionId:body.sessionId,startedAt:body.at,endedAt});
+      const endedAt=s.stoppedAt&&closed?Math.min(closed,s.stoppedAt):closed;
+      tx.set(ref,{companyId:d.companyId,employeeId:d.employeeId,deviceId:d.deviceId,sessionId:body.sessionId,startedAt:at,endedAt});
       return true;
     });
-    if(saved)await patchDashboardEmployee(d.companyId,d.employeeId,{workStatus:body.endedAt===null?"IDLE":"WORKING",activeIdleStartedAt:body.endedAt===null?body.at:null,liveIdleIntervals:{[body.idleId]:{startedAt:body.at,endedAt:body.endedAt}}});
     return {saved:true};
   });
   app.post("/v1/device/sessions/stop",async request=>{
@@ -140,13 +147,12 @@ export async function deviceRoutes(app:FastifyInstance) {
       if(device.data()?.status==="REVOKED")deviceFailure("DEVICE_REVOKED","This device has been revoked.");
       if(!s||s.deviceId!==d.deviceId)fail(404,"Session not found.");
       if(s.status!=="ACTIVE")return {sessionId:body.sessionId};
-      if(body.at<s.startedAt)fail(400,"Stop precedes start.");
-      const intervals=idle.docs.map(doc=>{const i=doc.data();if(!i.endedAt)tx.update(doc.ref,{endedAt:body.at});return {startedAt:new Date(i.startedAt),endedAt:new Date(i.endedAt??body.at)};});
-      const totals=calculateTimeTotals({startedAt:new Date(s.startedAt),endedAt:new Date(body.at)},intervals);
-      tx.update(ref,{stoppedAt:body.at,status:"COMPLETED",...totals,updatedAt:Date.now(),closedBy:body.stopReason==="INACTIVITY"?"AGENT_INACTIVITY_AUTO_STOP":"MANUAL"});tx.update(d.employeeRef,{activeSessionId:null});tx.update(d.ref,{timerState:"STOPPED"});
+      const stoppedAt=Math.max(body.at,Number(s.startedAt));
+      const intervals=idle.docs.map(doc=>{const i=doc.data();if(!i.endedAt)tx.update(doc.ref,{endedAt:stoppedAt});return {startedAt:new Date(i.startedAt),endedAt:new Date(i.endedAt??stoppedAt)};});
+      const totals=calculateTimeTotals({startedAt:new Date(s.startedAt),endedAt:new Date(stoppedAt)},intervals);
+      tx.update(ref,{stoppedAt:stoppedAt,status:"COMPLETED",...totals,updatedAt:Date.now(),closedBy:body.stopReason==="INACTIVITY"?"AGENT_INACTIVITY_AUTO_STOP":"MANUAL"});tx.update(d.employeeRef,{activeSessionId:null});tx.update(d.ref,{timerState:"STOPPED"});
       return {sessionId:body.sessionId,...totals};
     });
-    if("timerSeconds" in result) await addDashboardTime(d.companyId,d.employeeId,result as {timerSeconds:number;idleSeconds:number;effectiveSeconds:number});
     return result;
   });
   app.post("/v1/device/activity",async request=>{

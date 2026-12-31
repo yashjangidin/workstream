@@ -26,15 +26,9 @@ await app.register(cors, {
 });
 app.get("/", async () => ({ service: "Workstream API", status: "ok", health: "/healthz" }));
 app.get("/healthz", async () => ({ status: "ok" }));
-await app.register(employeeRoutes);
-await app.register(signupRoutes);
-await app.register(deviceRoutes);
-await app.register(employerRoutes);
-await app.register(screenshotRoutes);
-await app.register(jobsRoutes);
-await app.register(correctionRoutes);
+// Must come before the routes: Fastify gives each route the handler that exists when it is registered.
 app.setErrorHandler((error, request, reply) => {
-  if (error instanceof ZodError) return reply.code(400).send({message:"Check the highlighted fields.",fields:error.flatten().fieldErrors});
+  if (error instanceof ZodError) return reply.code(400).send({message:`Check: ${[...new Set(error.issues.map(issue=>issue.path.join(".")||"request"))].join(", ")}.`,fields:error.flatten().fieldErrors});
   const status=(error as {statusCode?:number}).statusCode??500;
   request.log.error({code:(error as {code?:string}).code,status},"Request failed");
   const deviceCode=(error as {deviceCode?:string}).deviceCode;
@@ -42,5 +36,12 @@ app.setErrorHandler((error, request, reply) => {
   if(deviceCode)return reply.code(status).send({message:error instanceof Error?error.message:"Device access is no longer authorized.",code:deviceCode});
   return reply.code(status).send({message:status<500&&error instanceof Error?error.message:appCode&&error instanceof Error?error.message:"Unable to complete this request. Please try again.",...(appCode?{code:appCode}:{})});
 });
+await app.register(employeeRoutes);
+await app.register(signupRoutes);
+await app.register(deviceRoutes);
+await app.register(employerRoutes);
+await app.register(screenshotRoutes);
+await app.register(jobsRoutes);
+await app.register(correctionRoutes);
 return app;
 }
