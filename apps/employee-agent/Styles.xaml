@@ -1,15 +1,15 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="22" RadiusY="22" StrokeThickness="2" Stroke="{DynamicResource Purple}"/></ControlTemplate></Setter.Value></Setter></Style>
 
-  <Style x:Key="Card" TargetType="Border">
+  <Style x:Key="Panel" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
     <Setter Property="BorderThickness" Value="1.5"/><Setter Property="CornerRadius" Value="24"/><Setter Property="Padding" Value="20,18"/><Setter Property="Margin" Value="0,0,0,14"/>
   </Style>
   <Style x:Key="Chip" TargetType="Border">
-    <Setter Property="BorderBrush" Value="{DynamicResource Rule}"/><Setter Property="BorderThickness" Value="1.5"/><Setter Property="CornerRadius" Value="99"/><Setter Property="Padding" Value="11,3"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Rule}"/><Setter Property="BorderThickness" Value="1.5"/><Setter Property="Height" Value="28"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="11,3"/>
   </Style>
   <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontFamily" Value="{DynamicResource Serif}"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="25"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
-  <Style x:Key="Muted" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="19"/></Style>
+  <Style x:Key="Quiet" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="19"/></Style>
   <Style x:Key="FieldName" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,12,0,6"/></Style>
 
   <!-- Raised keys: they sink into their side when pressed. Background = face, BorderBrush = edge, Tag = side. -->
@@ -64,6 +64,17 @@
           <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="280" Margin="0,6,0,0" Padding="6" CornerRadius="20" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1.5"><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></Border>
         </Popup>
       </Grid>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- A slim scroll bar without arrows. -->
+  <Style TargetType="ScrollBar">
+    <Setter Property="Width" Value="10"/><Setter Property="MinWidth" Value="0"/><Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+      <Grid Background="Transparent"><Track x:Name="PART_Track" IsDirectionReversed="True">
+        <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+        <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+        <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Margin="2,2,3,2" CornerRadius="2.5" Background="{DynamicResource Green}"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+      </Track></Grid>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
 </ResourceDictionary>

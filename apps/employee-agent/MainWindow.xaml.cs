@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -39,6 +40,7 @@ internal partial class MainWindow : Window {
         tracker.Alert += text => tray.ShowBalloonTip(10_000, "Workstream", text, Forms.ToolTipIcon.Info);
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.PowerModeChanged += OnPower;
+        NetworkChange.NetworkAvailabilityChanged += OnNetwork;
         timer.Tick += (_, _) => { tracker.Tick(Inactive()); Draw(); };
         timer.Start();
         SourceInitialized += (_, _) => PaintTitleBar();
@@ -70,6 +72,7 @@ internal partial class MainWindow : Window {
         tray.Dispose();
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnPower;
+        NetworkChange.NetworkAvailabilityChanged -= OnNetwork;
         Application.Current.Shutdown();
     }
 
@@ -77,6 +80,7 @@ internal partial class MainWindow : Window {
         if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect) Dispatcher.Invoke(() => tracker.SetAway(true));
         if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect) Dispatcher.Invoke(() => tracker.SetAway(false));
     }
+    void OnNetwork(object? sender, NetworkAvailabilityEventArgs e) { if (e.IsAvailable) Dispatcher.BeginInvoke(tracker.RetryNow); }
     void OnPower(object sender, PowerModeChangedEventArgs e) {
         if (e.Mode == PowerModes.StatusChange) return;
         Dispatcher.Invoke(() => tracker.SetAway(e.Mode == PowerModes.Suspend));
@@ -146,7 +150,7 @@ internal partial class MainWindow : Window {
         row.SetResourceReference(Border.BorderBrushProperty, "Rule");
         return row;
     }
-    static TextBlock Small(string text) { var block = new TextBlock { Text = text }; block.SetResourceReference(StyleProperty, "Muted"); return block; }
+    static TextBlock Small(string text) { var block = new TextBlock { Text = text }; block.SetResourceReference(StyleProperty, "Quiet"); return block; }
 
     void Tip(string tip, string toggle, bool enabled) {
         if (tip == shownTip) return;

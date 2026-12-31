@@ -1,23 +1,47 @@
 # Workstream
 
-Workstream is a privacy-bounded employee time and optional activity-monitoring product. It has an employer web application, a Windows employee agent, a Cloud Run API, Firebase Authentication, Firestore, and Cloud Storage.
+Work time for teams. Employees run a small timer on Windows; the owner sees who works, hours, idle time and reports on the website.
 
-## Product invariants
+It records when the timer runs and when the mouse and keyboard are not used. It never records the screen, keys, clipboard, apps or websites.
 
-- Effective work is always `timer duration - idle duration`.
-- Productivity is separate from effective work and never reduces it.
-- Monitoring exists only while both the timer and Active Monitoring are on.
-- The agent never collects keystrokes, clipboard data, audio, video, passwords, form fields, or page content.
-- A setup code is a one-employee credential: it is hashed at rest and shown in plaintext only at creation/regeneration.
+| Part | Where |
+|---|---|
+| Website for the owner (React) | `apps/employer-web` |
+| Windows app for employees (.NET 8, WPF) | `apps/employee-agent` |
+| Server (Fastify, Firebase Auth and Firestore) | `services/api` |
+| Time and date rules shared by server and tests | `packages/domain` |
 
-## Repository map
+## How time is kept
 
-`apps/employer-web` is the employer dashboard. `services/api` is the Cloud Run API. `packages/domain` owns calculation and classification invariants. `packages/shared-types` owns API-safe contracts. `apps/employee-agent` is the Windows WinForms agent. Infrastructure rules, installer assets, browser-extension source, documentation and tests are included in their corresponding folders.
+- The Windows app is the source of truth. It writes every start, stop and idle moment to a small database on the PC first, then sends it. Without internet it goes on counting and sends everything later, in order and only once.
+- Worked time = timer time minus idle time. Every number on the website, in reports and in emails comes from `services/api/src/operational-data.ts`.
+- All rules (idle, forgotten timer, daily stop, office hours, goal) belong to the company or to one person: `scheduleOf` in `services/api/src/schemas.ts`.
+- Website and app only talk to the server. The database is closed to everyone else (`infrastructure/firestore/firestore.rules`).
 
-## Local development
+## Try it
 
-1. Copy `.env.example` to `.env` and set Firebase development credentials.
-2. Run `npm install` at this directory.
-3. Run `npm run dev:api` and `npm run dev:web` in separate terminals.
+Needs Node 22, Java 21, the Firebase CLI and the .NET 8 SDK. Everything runs on this PC with made-up data and cannot reach the live project.
 
-The API deliberately refuses credentialed production use until Firebase Admin configuration is present. See [DEVELOPMENT.md](DEVELOPMENT.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [SECURITY.md](SECURITY.md).
+```
+npm install
+npm run practice          the website, the server and a made-up company
+npm run practice:agent    the Windows app, connected to it
+```
+
+## Check it
+
+```
+npm run typecheck
+npm run test:full         server and time rules, on a local database
+npm run test:agent        the Windows app's engine: offline, sleep, crashes, two computers
+npm audit
+```
+
+## Publish it
+
+1. Settings are listed in `.env.example`. They live at the hosts, never in this repository.
+2. Database: `firebase deploy --only firestore`. Do this first when `infrastructure/firestore` changed.
+3. A push to `main` publishes the server and the website.
+4. Windows app: raise `Version` in `Workstream.Agent.csproj`, then `npm run build:installer`, install `artifacts/installer/WorkstreamSetup.exe` on a test PC, and add it to a new GitHub release under the same file name. The download button always gives the latest release.
+
+Old Windows apps (0.2.x) keep working with the new server. To go back, publish the commit before.

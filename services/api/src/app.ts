@@ -41,7 +41,7 @@ export async function buildApp(logger = false) {
   await app.register(cors, { origin: config.APP_BASE_URL, methods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 86400 });
   // Must come before the routes: Fastify gives each route the handler that exists when it is registered.
   app.setErrorHandler((error, request, reply) => {
-    if (error instanceof ZodError) return reply.code(400).send({ message: error.issues.find(issue => issue.code === "custom" || issue.code === "invalid_string")?.message ?? `Check: ${[...new Set(error.issues.map(issue => issue.path.join(".") || "request"))].join(", ")}.` });
+    if (error instanceof ZodError) return reply.code(400).send({ message: error.issues.find(issue => issue.code === "custom" || issue.code === "invalid_format")?.message ?? `Check: ${[...new Set(error.issues.map(issue => issue.path.join(".") || "request"))].join(", ")}.` });
     const { statusCode = 500, publicCode } = error as { statusCode?: number; publicCode?: string };
     if (statusCode >= 500) request.log.error({ err: error }, "Request failed");
     return reply.code(statusCode).send({ message: statusCode < 500 && error instanceof Error ? error.message : "Something went wrong. Please try again.", ...(publicCode ? { code: publicCode } : {}) });

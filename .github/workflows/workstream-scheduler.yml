@@ -1,4 +1,4 @@
-name: Workstream alert scheduler
+name: Workstream scheduled jobs
 
 on:
   schedule:
@@ -9,11 +9,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: workstream-alert-scheduler
+  group: workstream-scheduled-jobs
   cancel-in-progress: false
 
 jobs:
-  evaluate-alerts-and-reports:
+  run:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

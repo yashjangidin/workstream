@@ -185,6 +185,9 @@ internal sealed class Tracker : IDisposable {
         return null;
     }
 
+    /// <summary>The internet is back: do not wait for the next try.</summary>
+    public void RetryNow() { if (failures > 0) nextSyncAt = 0; }
+
     public async Task Sync() {
         if (syncing || !State.Paired) return;
         syncing = true;
